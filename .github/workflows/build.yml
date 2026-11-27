@@ -5,10 +5,11 @@ on:
   push:
   workflow_dispatch:
 
-# Tietoturva: käännös saa vain lukea koodia, ei muuttaa repositoriota.
-# Ulkopuolisten pull requestit eivät käynnistä tätä (vain push ja käsikäynnistys).
+# Tietoturva: käännös saa lukea koodia ja julkaista valmiin .ipa-tiedoston
+# Releases-sivulle. Ulkopuolisten pull requestit eivät käynnistä tätä
+# (vain oma push ja käsikäynnistys).
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -51,3 +52,11 @@ jobs:
           name: Pallovalo-ipa
           path: Pallovalo.ipa
           retention-days: 7
+
+      - name: Julkaise ladattavaksi (iPhonen Safarilla)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Pallovalo.ipa --title "Pallovalo" --notes "Uusin versio. Lataa iPhonella ja avaa SideStoressa." --latest
