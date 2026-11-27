@@ -1,0 +1,52 @@
+name: Rakenna Pallovalo
+
+# Käynnistyy aina kun koodia muutetaan, ja käsin Actions-välilehdeltä.
+on:
+  push:
+  workflow_dispatch:
+
+# Tietoturva: käännös saa vain lukea koodia, ei muuttaa repositoriota.
+# Ulkopuolisten pull requestit eivät käynnistä tätä (vain push ja käsikäynnistys).
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Aja logiikan testit
+        run: swift test
+
+      - name: Luo Xcode-projekti
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Käännä iPhonelle (ilman allekirjoitusta)
+        run: |
+          xcodebuild -project Pallovalo.xcodeproj -scheme Pallovalo \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Paketoi .ipa
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Pallovalo.app
+          # Väliaikainen allekirjoitus, jotta HomeKit-oikeus kulkee mukana.
+          # SideStore korvaa sen omalla Apple ID:lläsi asennuksessa.
+          codesign --force --sign - --entitlements App/Pallovalo.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Pallovalo.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pallovalo-ipa
+          path: Pallovalo.ipa
+          retention-days: 7
